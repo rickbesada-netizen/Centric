@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ago, driveStep, eventText, meetPoint, metres, noDrive, stops, worthKeeping, type FoundDrive, type Pt, type TrailPt } from '../src/logic.ts';
+import { ago, driveStep, eventText, meetPoint, metres, noDrive, phoneOf, showPhone, stops, worthKeeping, type FoundDrive, type Pt, type TrailPt } from '../src/logic.ts';
 
 /** Feed speeds (m/s), one every `gap` seconds, heading north. */
 function run(speeds: number[], gap = 10, withSpeed = true) {
@@ -57,6 +57,12 @@ test('stops are found between trips', () => {
 test('meeting point is fair to the person furthest away', () => {
   const far = { lat: -37.7, lng: 145 }, ps = [far, { lat: -38, lng: 145 }, { lat: -38, lng: 145.01 }, { lat: -38, lng: 145.02 }];
   const c = meetPoint(ps); assert.ok(Math.abs(metres(c, far) - metres(c, ps[3])) < 200);
+});
+test('mobile numbers are understood however they are typed', () => {
+  for (const x of ['0412 345 678', '412345678', '+61 412 345 678', '61412345678', '+61 (0)412-345-678', '0011 61 412 345 678']) assert.equal(phoneOf(x), '+61412345678', x);
+  assert.equal(phoneOf('+44 7911 123456'), '+447911123456');
+  for (const x of ['', '0412 345 67', '03 9555 1234', '+61 3 9555 1234', 'me@example.com', '12345', '+']) assert.equal(phoneOf(x), null, x);
+  assert.equal(showPhone('61412345678'), '0412 345 678');
 });
 test('wording', () => {
   assert.equal(ago(0, 10 * 60_000), '10 min ago');

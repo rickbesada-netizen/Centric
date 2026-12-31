@@ -6,6 +6,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { cloud, hasCloud, isDemo, rpc, setDemo, type Home, type State } from './src/api';
 import { MapScreen } from './src/MapScreen';
 import { FeedScreen, GroupForms, MeScreen, TrailScreen } from './src/screens';
+import { PhoneSignIn } from './src/PhoneSignIn';
 import { Sos } from './src/Sos';
 import { StoreCtx, type Tab } from './src/store';
 import * as Track from './src/track';
@@ -84,24 +85,10 @@ function Main() {
 }
 
 function Welcome({ demo, signedIn }: { demo: () => void; signedIn: () => Promise<void> }) {
-  const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [isNew, setNew] = useState(true), [note, setNote] = useState(''), [busy, run] = useJob();
-  const go = () => run(async () => {
-    setNote('');
-    const c = { email: email.trim(), password }, r = isNew ? await cloud!.auth.signUp(c) : await cloud!.auth.signInWithPassword(c);
-    if (r.error) throw r.error;
-    if (!r.data.session) { setNew(false); return setNote('Check your email and tap the link, then come back and sign in.'); }
-    await signedIn();
-  });
   return (
     <Page title="Centric">
       <Txt size={19}>See that your people got there safely. Everyone chooses what they share, and with whom.</Txt>
-      {hasCloud ? <Card title={isNew ? 'Create your account' : 'Sign in'}>
-        <Field label="Email" keyboardType="email-address" autoCapitalize="none" autoComplete="email" value={email} onChangeText={setEmail} />
-        <Field label="Password" secureTextEntry autoCapitalize="none" autoComplete={isNew ? 'new-password' : 'current-password'} placeholder={isNew ? 'At least 8 characters' : undefined} value={password} onChangeText={setPassword} />
-        {note ? <Txt bold>{note}</Txt> : null}
-        <Btn title={isNew ? 'Create account' : 'Sign in'} busy={busy} disabled={!/.+@.+\..+/.test(email) || password.length < 8} onPress={go} />
-        <Btn title={isNew ? 'I already have an account' : "I'm new here"} kind="plain" onPress={() => { setNew(!isNew); setNote(''); }} />
-      </Card> : <Card title="Demo version"><Txt>This build isn't connected to its online database yet, so real accounts and groups are off. You can try every screen with a made-up family.</Txt></Card>}
+      {hasCloud ? <Card title="Sign in with your mobile"><PhoneSignIn done={signedIn} /></Card> : <Card title="Demo version"><Txt>This build isn't connected to its online database yet, so real accounts and groups are off. You can try every screen with a made-up family.</Txt></Card>}
       <Btn title="Try the demo" icon="play-outline" kind={hasCloud ? 'plain' : 'main'} onPress={demo} />
     </Page>
   );

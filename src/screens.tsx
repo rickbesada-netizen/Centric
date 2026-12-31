@@ -2,10 +2,11 @@ import * as Clipboard from 'expo-clipboard';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Linking, Pressable, ScrollView, Share, Switch, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { isDemo, rpc, type Mode, type Trail } from './api';
-import { boundsOf, clock, eventText, km, lasted, metres, stops, type Drive, type Ev } from './logic';
+import { cloud, isDemo, rpc, type Mode, type Trail } from './api';
+import { boundsOf, clock, eventText, km, lasted, metres, showPhone, stops, type Drive, type Ev } from './logic';
 import { MapPane } from './Map';
 import { directions } from './MapScreen';
+import { PhoneSignIn } from './PhoneSignIn';
 import { loadPrefs, savePrefs, useStore, type Prefs } from './store';
 import * as Track from './track';
 import { Btn, Card, COLORS, confirm, Dot, Field, Icon, Page, Pick, Row, Txt, useJob, useTheme, type IconName } from './ui';
@@ -105,6 +106,9 @@ export function MeScreen() {
   const [invite, setInvite] = useState<{ code: string; until: string } | null>(null), [prefs, setPrefs] = useState<Prefs | null>(null), [low, setLow] = useState(false), [acc, setAcc] = useState<Track.Access>('always'), [name, setName] = useState(mine.name);
   useEffect(() => { loadPrefs().then(setPrefs); Track.saver().then(setLow); if (!isDemo()) Track.access().then(setAcc); }, [now]);
   useEffect(() => { setMode(mine.mode); setMins(null); setInvite(null); }, [c.id, mine.mode]);
+  const [phone, setPhone] = useState(''), [moving, setMoving] = useState(false);
+  const readPhone = async () => { if (!isDemo()) setPhone((await cloud?.auth.getSession())?.data.session?.user.phone ?? ''); };
+  useEffect(() => { readPhone(); }, []);
   const pref = (p: Partial<Prefs>) => { const n = { ...prefs!, ...p }; setPrefs(n); savePrefs(n); };
   const timers = state.timers.filter(x => x.user_id === me);
   return (
@@ -149,6 +153,10 @@ export function MeScreen() {
         {name.trim() && name !== mine.name ? <Btn title="Save name" busy={busy} onPress={() => run(() => act('hm_profile', { p_name: name, p_color: mine.color }))} /> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={{ flex: 1 }}><Txt bold>Battery saver</Txt><Txt size={14} soft>Checks your spot about once a minute. Drives may be missed.</Txt></View><Switch accessibilityLabel="Battery saver" value={low} onValueChange={v => { setLow(v); run(() => Track.setSaver(v)); }} /></View>
       </Card>
+      {phone ? <Card title="Mobile number">
+        <Txt>{showPhone(phone)}</Txt><Txt size={14} soft>This is how you sign in, on this phone or a new one. Your groups can't see it.</Txt>
+        {moving ? <><PhoneSignIn change done={async () => { await cloud!.auth.refreshSession(); await readPhone(); setMoving(false); }} /><Btn title="Cancel" kind="plain" onPress={() => setMoving(false)} /></> : <Btn title="Change number" kind="plain" onPress={() => setMoving(true)} />}
+      </Card> : null}
       <Card title="Your data">
         <Txt size={14} soft>Trails, drives, messages and alerts are deleted after 30 days. There are no ads, and nothing is sold.</Txt>
         <Btn title="Erase my trail now" kind="quiet" onPress={() => confirm('Erase your trail?', 'All your saved locations and drives are deleted for good.', 'Erase', () => run(() => act('hm_erase_trail')))} />

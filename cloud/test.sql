@@ -2,7 +2,7 @@
 \set QUIET 1
 -- Stand-ins for what Supabase provides
 create role anon; create role authenticated;
-create schema auth; create table auth.users(id uuid primary key);
+create schema auth; create table auth.users(id uuid primary key, phone text, phone_confirmed_at timestamptz);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('t.uid', true), '')::uuid $$;
 grant usage on schema auth, public to anon, authenticated;
 alter default privileges in schema public grant execute on functions to anon, authenticated; -- as Supabase does
@@ -15,7 +15,7 @@ create function public.pt(lat float, lng float, ago int, speed float default 0) 
   select jsonb_build_object('lat', lat, 'lng', lng, 't', extract(epoch from clock_timestamp()) * 1000 - ago * 1000, 'speed', speed, 'acc', 10) $$;
 create function public.who(st jsonb, n text) returns jsonb language sql as $$ select x from jsonb_array_elements(st->'members') x where x->>'name' = n $$;
 create temp table v(k text primary key, val text); grant all on v to authenticated, anon;
-insert into auth.users select ('00000000-0000-0000-0000-00000000000' || i)::uuid from generate_series(1, 4) i;
+insert into auth.users select ('00000000-0000-0000-0000-00000000000' || i)::uuid, case when i < 4 then '6141234567' || i end, case when i < 4 then now() end from generate_series(1, 4) i;
 \set A '00000000-0000-0000-0000-000000000001'
 \set B '00000000-0000-0000-0000-000000000002'
 \set C '00000000-0000-0000-0000-000000000003'
@@ -31,6 +31,9 @@ select fails('select centric.drop_member(null, null)', 'internal helper');
 select hm_profile('Ana', '#0B7A75');
 insert into v select 'c', hm_create_circle('Family');
 insert into v select 'code', hm_invite((select val::uuid from v where k = 'c'))->>'code';
+set t.uid = :'D';
+select fails($$select hm_profile('Dee', '#222222')$$, 'an account with no confirmed mobile');
+set t.uid = :'A';
 select ok(length(val) = 8, 'invite code is 8 characters') from v where k = 'code';
 set t.uid = :'B'; select hm_profile('Ben', '#E4572E');
 select fails(format('select hm_state(%L)', val), 'outsider reads a group') from v where k = 'c';

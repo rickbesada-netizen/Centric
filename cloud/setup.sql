@@ -145,6 +145,8 @@ $$;
 -- ---------- what the app can call ----------
 create or replace function public.hm_profile(p_name text, p_color text) returns void language plpgsql security definer set search_path = '' as $$
 begin
+  if not exists (select 1 from auth.users where id = centric.me() and phone_confirmed_at is not null and coalesce(phone, '') <> '') then
+    raise exception 'Confirm your mobile number first' using errcode = '42501'; end if;
   insert into centric.profile(id, name, color) values (centric.me(), trim(p_name), p_color)
   on conflict (id) do update set name = excluded.name, color = excluded.color;
 end $$;

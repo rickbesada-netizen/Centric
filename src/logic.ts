@@ -11,6 +11,18 @@ export function metres(a: { lat: number; lng: number }, b: { lat: number; lng: n
 /** Keep a point if it says something new: moved, or five minutes passed. */
 export const worthKeeping = (last: Pt | null, p: Pt) => (p.acc ?? 0) <= 200 && (!last || p.t - last.t >= 300_000 || (p.t > last.t && metres(last, p) > Math.max(25, p.acc ?? 0)));
 
+/** Turns what someone types into +61412345678 form, or null if it can't be a mobile number. No leading + means Australia. */
+export function phoneOf(typed: string): string | null {
+  const raw = typed.trim(); let d = raw.replace(/\D/g, '');
+  if (/[a-z]/i.test(raw)) return null;
+  if (raw.startsWith('+')) { /* already has its country */ } else if (/^0011/.test(d)) d = d.slice(4); else if (/^00/.test(d)) d = d.slice(2);
+  else if (/^04\d{8}$/.test(d)) d = '61' + d.slice(1); else if (/^4\d{8}$/.test(d)) d = '61' + d; else if (!/^614\d{8}$/.test(d)) return null;
+  d = d.replace(/^610/, '61'); // +61 (0)4...
+  if (d.startsWith('61')) return /^614\d{8}$/.test(d) ? '+' + d : null;
+  return /^[1-9]\d{7,14}$/.test(d) ? '+' + d : null;
+}
+export const showPhone = (p: string) => { const d = p.replace(/\D/g, ''); return /^614\d{8}$/.test(d) ? `0${d.slice(2, 5)} ${d.slice(5, 8)} ${d.slice(8)}` : `+${d}`; };
+
 // ---------- drives ----------
 export type DriveState = { pts: Pt[]; lastMoving: number; top: number; brakes: number; starts: number; quick: number };
 export const noDrive: DriveState = { pts: [], lastMoving: 0, top: 0, brakes: 0, starts: 0, quick: 0 };
