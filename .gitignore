@@ -8,3 +8,5 @@ dist/
 *.ipa
 *.p12
 expo-env.d.ts
+last.apk
+old.apk

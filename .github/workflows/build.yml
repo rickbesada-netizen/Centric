@@ -27,12 +27,19 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
+      - name: Never publish something phones could not update to
+        if: env.SIGNING_PASSWORD == '' && hashFiles('signing.enc') != ''
+        run: echo "::error::The SIGNING_PASSWORD secret is missing, so this build could not update the app people have."; exit 1
       - name: Build
         run: |
           jq ".expo.android.versionCode = $GITHUB_RUN_NUMBER" app.json > /tmp/app.json && mv /tmp/app.json app.json
           npx expo prebuild -p android --no-install
           cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
           cp app/build/outputs/apk/release/app-release.apk ../centric.apk
+          # The same app calling itself version 1, to test updating from.
+          sed -i -E "s/versionCode [0-9]+/versionCode 1/" app/build.gradle
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+          cp app/build/outputs/apk/release/app-release.apk ../old.apk
       # With a SIGNING_PASSWORD secret the app gets its own permanent key. Without one it is a trial build,
       # signed with the shared development key, and has to be uninstalled before the real one goes on.
       - name: Sign with Centric's own key
@@ -47,9 +54,14 @@ jobs:
             git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
             git add signing.enc && git commit -m "Save encrypted signing key" -- signing.enc && git push
           fi
-          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" sign --ks "$KEY" --ks-pass env:SIGNING_PASSWORD centric.apk
+          for f in centric.apk old.apk; do "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" sign --ks "$KEY" --ks-pass env:SIGNING_PASSWORD $f; done
       - name: Allow the virtual phone to run
         run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Can the last release be used to test updating?
+        run: |
+          signer() { "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$1" | grep -m1 "SHA-256 digest"; }
+          gh release download --pattern centric.apk --output last.apk || exit 0
+          if [ "$(signer last.apk)" = "$(signer old.apk)" ]; then echo "TEST_UPDATE=1" >> "$GITHUB_ENV"; else echo "::notice::The last release has a different key, so updating was not tested."; fi
       - name: Try it on a virtual phone
         uses: reactivecircus/android-emulator-runner@v2
         with: { api-level: 35, target: google_apis, arch: x86_64, disable-animations: true, script: bash scripts/phone_test.sh centric.apk }
@@ -68,6 +80,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - run: jq ".expo.ios.buildNumber = \"$GITHUB_RUN_NUMBER\"" app.json > /tmp/app.json && mv /tmp/app.json app.json
       - run: npx expo prebuild -p ios --no-install && cd ios && pod install
       - name: Build without Apple signing
         run: |

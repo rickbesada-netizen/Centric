@@ -6,8 +6,10 @@ import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 import { cloud, isDemo, rpc } from './api';
+import { updater } from './update';
 import { driveStep, eventText, noDrive, worthKeeping, type DriveState, type Ev, type FoundDrive, type Pt } from './logic';
 
+const TITLE = 'Centric is on', BODY = 'Sharing with your groups, as you chose in the app';
 const TASK = 'centric-location', KEY = 'centric.track.';
 type Saved = { queue: Pt[]; last: Pt | null; drive: DriveState; drives: (FoundDrive & { id: string })[]; sent: number };
 const fresh = (): Saved => ({ queue: [], last: null, drive: noDrive, drives: [], sent: 0 });
@@ -95,11 +97,13 @@ export async function start(lastEvent?: number) {
     accuracy: low ? Location.Accuracy.Balanced : Location.Accuracy.High, timeInterval: low ? 60_000 : 10_000,
     distanceInterval: Platform.OS === 'ios' ? (low ? 100 : 20) : 0, pausesUpdatesAutomatically: false, showsBackgroundLocationIndicator: true,
     activityType: Location.ActivityType.OtherNavigation,
-    foregroundService: { notificationTitle: 'Centric is on', notificationBody: 'Sharing with your groups, as you chose in the app', notificationColor: '#0B7A75', killServiceOnDestroy: false },
+    foregroundService: { notificationTitle: TITLE, notificationBody: BODY, notificationColor: '#0B7A75', killServiceOnDestroy: false },
   });
+  await updater?.setSharing((await access()) === 'always', TITLE, BODY); // so it resumes after an update or restart
 }
 export async function setSaver(on: boolean) { await AsyncStorage.setItem(KEY + 'saver', on ? '1' : '0'); await start(); }
 export async function stop() {
+  await updater?.setSharing(false, '', '').catch(() => {});
   if (await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false)) await Location.stopLocationUpdatesAsync(TASK);
   await inTurn(async () => { await AsyncStorage.multiRemove([KEY + 'state', KEY + 'event']); });
 }

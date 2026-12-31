@@ -21,8 +21,20 @@ tap() {
   n=$(sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' <<<"$line"); read -r a b c d <<<"$n"
   adb shell input tap $(((a + c) / 2)) $(((b + d) / 2))
 }
+version() { adb shell dumpsys package "$PKG" | grep -m1 -oE "versionCode=[0-9]+" | cut -d= -f2; }
+open_app() { adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
+
+if [ "${TEST_UPDATE:-}" = 1 ]; then
+  # Start from "version 1" and let the app update itself to the last release, as a person would.
+  adb install old.apk; adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow; adb logcat -c
+  open_app; wait_for "Try the demo"; tap "Try the demo"; wait_for "Update ready"; shot update-banner
+  tap "Update ready"; wait_for "Update now"; shot update-card; tap "Update now"
+  asked=""; for _ in $(seq 60); do [ "$(version)" = 1 ] || break; if [ -z "$asked" ] && screen | grep -qE 'text="Update"'; then shot update-ask; tap "Update"; asked=1; fi; sleep 3; done
+  [ "$(version)" != 1 ] || { adb logcat -d | grep CentricUpdate || true; fail "The app did not update itself"; }
+  echo "ok: updated itself from version 1 to $(version)"
+fi
 adb install -r "$APK"; adb logcat -c
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+open_app
 wait_for "Try the demo"; tap "Try the demo"; wait_for "Demo family"; sleep 20; shot map
 tap "Messages"; sleep 4; shot messages
 tap "Trail"; sleep 10; tap "Day before"; sleep 10; shot trail
@@ -32,4 +44,18 @@ tap "Map"; sleep 5
 tap "SOS"; wait_for "SOS sent"; shot sos
 tap "I'm safe now"; wait_for "Demo family"; shot after
 adb shell pidof "$PKG" >/dev/null || fail "The app closed by itself"
+
+adb shell dumpsys jobscheduler "$PKG" | grep -q UpdateJob || fail "The update check is not scheduled"
+adb shell input keyevent HOME; sleep 2; adb shell cmd jobscheduler run -f "$PKG" 712345; sleep 8
+if adb logcat -d | grep CentricUpdate | grep -i failed; then fail "The background update check failed"; fi
+
+# Sharing has to come back by itself after an update, without anyone opening the app.
+for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION ACCESS_BACKGROUND_LOCATION POST_NOTIFICATIONS; do adb shell pm grant "$PKG" "android.permission.$p"; done
+adb root >/dev/null; sleep 3; adb wait-for-device; F=/data/data/$PKG/shared_prefs/centric_updater.xml
+adb shell am force-stop "$PKG"; adb shell "sed -i 's#</map>#<boolean name=\"sharing\" value=\"true\" /></map>#; s#<map />#<map><boolean name=\"sharing\" value=\"true\" /></map>#' $F; cat $F"
+open_app; sleep 8; adb shell input keyevent HOME; sleep 2; adb logcat -c
+adb install -r "$APK"; sleep 12
+adb logcat -d | grep CentricUpdate || true
+adb shell dumpsys activity services "$PKG" | grep -A25 LocationTaskService | grep -q "isForeground=true" || { adb shell dumpsys activity services "$PKG" | head -40; fail "Sharing did not resume after an update"; }
+echo "ok: sharing resumed after an update"
 echo "App opened and every screen worked"

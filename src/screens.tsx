@@ -9,6 +9,8 @@ import { directions } from './MapScreen';
 import { PhoneSignIn } from './PhoneSignIn';
 import { loadPrefs, savePrefs, useStore, type Prefs } from './store';
 import * as Track from './track';
+import { canCheck } from './update';
+import { UpdateCard } from './UpdateCard';
 import { Btn, Card, COLORS, confirm, Dot, Field, Icon, Page, Pick, Row, Txt, useJob, useTheme, type IconName } from './ui';
 
 // ---------- messages and alerts ----------
@@ -101,7 +103,7 @@ export function GroupForms({ done }: { done: (id: string) => Promise<void> }) {
 
 // ---------- me ----------
 export function MeScreen() {
-  const { state, me, home, act, now, choose, reloadHome, signOut } = useStore(), t = useTheme(), c = state.circle, mine = state.members.find(m => m.id === me)!;
+  const { state, me, home, act, now, choose, reloadHome, signOut, update } = useStore(), t = useTheme(), c = state.circle, mine = state.members.find(m => m.id === me)!;
   const [busy, run] = useJob(), [mode, setMode] = useState<Mode>(mine.mode), [mins, setMins] = useState<number | null>(null), [label, setLabel] = useState(''), [due, setDue] = useState(60);
   const [invite, setInvite] = useState<{ code: string; until: string } | null>(null), [prefs, setPrefs] = useState<Prefs | null>(null), [low, setLow] = useState(false), [acc, setAcc] = useState<Track.Access>('always'), [name, setName] = useState(mine.name);
   useEffect(() => { loadPrefs().then(setPrefs); Track.saver().then(setLow); if (!isDemo()) Track.access().then(setAcc); }, [now]);
@@ -113,6 +115,7 @@ export function MeScreen() {
   const timers = state.timers.filter(x => x.user_id === me);
   return (
     <Page title="You">
+      {update?.available ? <UpdateCard first={update} /> : null}
       {acc !== 'always' ? <Card title={acc === 'none' ? 'Location is off' : 'Location only works while Centric is open'}><Txt>{acc === 'none' ? "Your groups can't see you, and you won't get alerts in the background." : 'For arrival alerts and trails, choose "Allow all the time" in the location settings for Centric.'}</Txt><Btn title="Fix this" busy={busy} onPress={() => run(async () => { const a = await Track.askAccess(); setAcc(a); if (a !== 'always') await Linking.openSettings(); else await Track.start(); })} /></Card> : null}
 
       <Card title={`What ${c.name} can see`}>
@@ -157,6 +160,7 @@ export function MeScreen() {
         <Txt>{showPhone(phone)}</Txt><Txt size={14} soft>This is how you sign in, on this phone or a new one. Your groups can't see it.</Txt>
         {moving ? <><PhoneSignIn change done={async () => { await cloud!.auth.refreshSession(); await readPhone(); setMoving(false); }} /><Btn title="Cancel" kind="plain" onPress={() => setMoving(false)} /></> : <Btn title="Change number" kind="plain" onPress={() => setMoving(true)} />}
       </Card> : null}
+      {canCheck && !update?.available ? <UpdateCard first={update} /> : null}
       <Card title="Your data">
         <Txt size={14} soft>Trails, drives, messages and alerts are deleted after 30 days. There are no ads, and nothing is sold.</Txt>
         <Btn title="Erase my trail now" kind="quiet" onPress={() => confirm('Erase your trail?', 'All your saved locations and drives are deleted for good.', 'Erase', () => run(() => act('hm_erase_trail')))} />

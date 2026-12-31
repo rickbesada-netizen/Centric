@@ -10,6 +10,7 @@ import { PhoneSignIn } from './src/PhoneSignIn';
 import { Sos } from './src/Sos';
 import { StoreCtx, type Tab } from './src/store';
 import * as Track from './src/track';
+import { canCheck, checkUpdate, updater, type UpdateInfo } from './src/update';
 import { Btn, Card, COLORS, Field, Icon, Page, ThemeCtx, themes, Txt, useJob, useTheme, type IconName } from './src/ui';
 
 type Stage = 'loading' | 'welcome' | 'name' | 'location' | 'group' | 'app' | 'offline';
@@ -23,7 +24,7 @@ export default function App() {
 function Main() {
   const t = useTheme(), inset = useSafeAreaInsets();
   const [stage, setStage] = useState<Stage>('loading'), [home, setHome] = useState<Home | null>(null), [circle, setCircle] = useState<string | null>(null), [state, setState] = useState<State | null>(null);
-  const [tab, setTab] = useState<Tab>('map'), [trailWho, setTrailWho] = useState(''), [now, setNow] = useState(Date.now()), [stale, setStale] = useState(false), [sos, setSos] = useState(false);
+  const [tab, setTab] = useState<Tab>('map'), [trailWho, setTrailWho] = useState(''), [now, setNow] = useState(Date.now()), [stale, setStale] = useState(false), [sos, setSos] = useState(false), [update, setUpdate] = useState<UpdateInfo | null>(null);
   const want = useRef<string | null>(null); want.current = circle;
 
   const reloadHome = useCallback(async () => {
@@ -57,6 +58,18 @@ function Main() {
     return () => { clearInterval(x); sub.remove(); };
   }, [stage, circle]);
 
+  // Look for a new version when the app opens, and every few hours while it stays open.
+  useEffect(() => {
+    if (!canCheck) return;
+    let last = 0;
+    const look = () => { if (Date.now() - last < 3 * 3600_000) return; last = Date.now(); checkUpdate().then(setUpdate, () => { last = 0; }); };
+    look();
+    const sub = AppState.addEventListener('change', s => { if (s === 'active') look(); });
+    return () => sub.remove();
+  }, []);
+  // Never replace the app in the middle of an SOS.
+  useEffect(() => { updater?.setBusy(!!home?.me?.sos).catch(() => {}); }, [home?.me?.sos]);
+
   const signOut = async () => {
     if (isDemo()) setDemo(false); else { await Track.stop(); await cloud?.auth.signOut({ scope: 'local' }); await AsyncStorage.multiRemove(['centric.circle', 'centric.asked']); }
     setHome(null); setCircle(null); setState(null); setTab('map'); setStage('welcome');
@@ -71,10 +84,11 @@ function Main() {
 
   const Screen = { map: MapScreen, feed: FeedScreen, trail: TrailScreen, me: MeScreen }[tab];
   return (
-    <StoreCtx.Provider value={{ home, state, me: home.me!.id, tab, trailWho, now, stale, go: (x, who) => { if (who) setTrailWho(who); setTab(x); }, act: async (n, a) => { await rpc(n, a); await refresh(); }, choose: id => { setCircle(id); setTrailWho(''); }, reloadHome, signOut, sos: () => setSos(true) }}>
+    <StoreCtx.Provider value={{ home, state, me: home.me!.id, tab, trailWho, update, now, stale, go: (x, who) => { if (who) setTrailWho(who); setTab(x); }, act: async (n, a) => { await rpc(n, a); await refresh(); }, choose: id => { setCircle(id); setTrailWho(''); }, reloadHome, signOut, sos: () => setSos(true) }}>
       <View style={{ flex: 1, backgroundColor: t.bg }}>
         {isDemo() ? <View style={{ backgroundColor: t.ink, paddingTop: inset.top + 4, paddingBottom: 6, alignItems: 'center' }}><Txt size={13} bold color={t.bg}>Demo: these people are made up</Txt></View> : null}
-        <View style={{ flex: 1, marginTop: isDemo() ? -inset.top : 0 }}><Screen /></View>
+        {update?.available && tab !== 'me' ? <Pressable accessibilityRole="button" accessibilityLabel="Update ready" onPress={() => setTab('me')} style={{ backgroundColor: t.tint, paddingTop: isDemo() ? 12 : inset.top + 10, paddingBottom: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}><Icon name="download-outline" color={t.teal} /><Txt bold style={{ flex: 1 }}>Update ready</Txt><Icon name="chevron-forward" size={18} color={t.soft} /></Pressable> : null}
+        <View style={{ flex: 1, marginTop: isDemo() || (update?.available && tab !== 'me') ? -inset.top : 0 }}><Screen /></View>
         <View style={{ flexDirection: 'row', backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line, paddingBottom: inset.bottom }}>
           {TABS.map(([id, name, icon]) => <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: tab === id }} onPress={() => setTab(id)} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, minHeight: 56 }}><Icon name={icon} size={24} color={tab === id ? t.teal : t.soft} /><Txt size={12} bold={tab === id} color={tab === id ? t.teal : t.soft}>{name}</Txt></Pressable>)}
         </View>

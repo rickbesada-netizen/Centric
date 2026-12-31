@@ -26,6 +26,12 @@ Each push to `main` runs the tests, tries the app on a virtual phone, and puts `
 - `cloud/setup.sql` keeps tables out of reach of the web API. The app can only call the `hm_` functions, which apply each person's sharing choice before anything leaves the database.
 - Whoever runs the Supabase project can read everything stored in it. The data is not end-to-end encrypted.
 
+## Updates
+
+Android phones look for a new release when the app opens and a few times a day on Wi-Fi. The first update asks for permission; after that, on Android 12 or newer, updates install by themselves while the app is closed. Every push to `main` that passes all the tests goes out to everyone. iPhones only get told that a new version exists.
+
+Google Play does not allow apps to update themselves, so remove `modules/updater` before publishing there. The store does the updating from then on.
+
 ## Before a public release
 
 Push alerts (Firebase and Apple keys), a privacy policy, an age and parental consent plan, a paid SMS provider, Google's background location review, and an Apple developer account.
