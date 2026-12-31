@@ -3,7 +3,7 @@
 # Small pictures of each screen go in the log, so the result can be looked at later.
 set -euo pipefail
 APK="$1"; PKG=app.centric.family; mkdir -p shots; pip install -q pillow 2>/dev/null || true
-screen() { adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml 2>/dev/null || true; }
+screen() { adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml 2>/dev/null | sed "s/&apos;/'/g; s/&#39;/'/g" || true; }
 shot() {
   adb exec-out screencap -p > "shots/$1.png"
   python3 - "$1" <<'P' || true
