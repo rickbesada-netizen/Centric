@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Centric", "slug": "centric", "version": "1.0.0", "scheme": "centric", "orientation": "portrait", "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png", "platforms": ["ios", "android", "web"],
+    "android": { "package": "app.centric.family", "versionCode": 1, "allowBackup": false, "adaptiveIcon": { "foregroundImage": "./assets/adaptive.png", "backgroundColor": "#0B7A75" },
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"] },
+    "ios": { "bundleIdentifier": "app.centric.family", "supportsTablet": false, "infoPlist": { "ITSAppUsesNonExemptEncryption": false } },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": [
+      ["expo-location", {
+        "locationAlwaysAndWhenInUsePermission": "Centric shows your location to the groups you choose, sends arrival alerts and records your trail, even when the app is closed.",
+        "locationAlwaysPermission": "Centric shows your location to the groups you choose, sends arrival alerts and records your trail, even when the app is closed.",
+        "locationWhenInUsePermission": "Centric shows your location to the groups you choose.",
+        "motionUsagePermission": false, "isIosBackgroundLocationEnabled": true, "isAndroidBackgroundLocationEnabled": true, "isAndroidForegroundServiceEnabled": true, "androidForegroundServiceIcon": "./assets/notification.png" }],
+      ["expo-notifications", { "icon": "./assets/notification.png", "color": "#0B7A75" }],
+      "@maplibre/maplibre-react-native"
+    ]
+  }
+}

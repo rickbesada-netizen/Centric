@@ -1,0 +1,1 @@
+{ "extends": "expo/tsconfig.base", "compilerOptions": { "strict": true, "allowImportingTsExtensions": true, "noEmit": true, "types": ["node"], "lib": ["DOM", "ESNext"] }, "include": ["*.ts", "*.tsx", "src", "tests"] }

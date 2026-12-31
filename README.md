@@ -1,0 +1,35 @@
+# Centric
+
+A free family and friends location app for Android and iPhone. Everyone chooses what each group sees.
+
+- **Map:** live spots, speed, battery, place alerts, meet halfway
+- **Messages:** group chat, check-ins, "are you OK?"
+- **Trail:** 30 days of stops and drives. You are told when someone opens yours.
+- **You:** exact spot, area only or nothing, per group and with a timer. Home-by timers, SOS texts, groups.
+- **SOS:** a 5 second countdown, then an alert with your spot to every group, plus buttons to call and text
+
+## Set up
+
+1. Make a new project at supabase.com (free tier). Open **SQL Editor**, paste `cloud/setup.sql`, press **Run**.
+2. Put the project address and its **publishable** key in `src/config.ts`. Never put the secret key there.
+3. For a trial with people you know, turn off **Authentication > Sign In > Email > Confirm email**. Turn it back on, with a mail service connected, before opening the app to the public.
+4. Add a repository secret `SIGNING_PASSWORD`, 20 or more random characters. Keep a copy and don't change it, or everyone has to reinstall.
+
+Each push to `main` runs the tests, tries the app on a virtual phone, and puts `centric.apk` and `centric-unsigned.ipa` under Releases. Until step 2 the app opens in demo mode.
+
+## How it works
+
+- `src/track.ts` runs in the background, saves location points and finds drives. Points wait on the phone when there is no signal.
+- Every upload also collects new alerts, so there is no push service to set up. Alerts can take a minute or two with the app closed, longer on an iPhone that isn't moving.
+- `cloud/setup.sql` keeps tables out of reach of the web API. The app can only call the `hm_` functions, which apply each person's sharing choice before anything leaves the database.
+- Whoever runs the Supabase project can read everything stored in it. The data is not end-to-end encrypted.
+
+## Before a public release
+
+Push alerts (Firebase and Apple keys), a privacy policy, an age and parental consent plan, email confirmation, Google's background location review, and an Apple developer account.
+
+## Tests
+
+`npm test`, `npx tsc`, and `bash cloud/test.sh` (needs Postgres).
+
+Map: OpenFreeMap, data from OpenStreetMap contributors.

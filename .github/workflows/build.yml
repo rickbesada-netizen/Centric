@@ -1,0 +1,76 @@
+name: Build Centric
+on:
+  push: { branches: [main], paths-ignore: ['README.md', 'signing.enc'] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: build }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc && npm test
+      - run: bash cloud/test.sh
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    env: { SIGNING_PASSWORD: '${{ secrets.SIGNING_PASSWORD }}', GH_TOKEN: '${{ github.token }}', CI: 1, EXPO_NO_TELEMETRY: 1 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: Build
+        run: |
+          jq ".expo.android.versionCode = $GITHUB_RUN_NUMBER" app.json > /tmp/app.json && mv /tmp/app.json app.json
+          npx expo prebuild -p android --no-install
+          cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+          cp app/build/outputs/apk/release/app-release.apk ../centric.apk
+      # With a SIGNING_PASSWORD secret the app gets its own permanent key. Without one it is a trial build,
+      # signed with the shared development key, and has to be uninstalled before the real one goes on.
+      - name: Sign with Centric's own key
+        if: env.SIGNING_PASSWORD != ''
+        run: |
+          [ ${#SIGNING_PASSWORD} -ge 20 ] || { echo "::error::SIGNING_PASSWORD must be at least 20 characters"; exit 1; }
+          KEY="$RUNNER_TEMP/key.p12"; CRYPT="-aes-256-cbc -pbkdf2 -iter 1000000 -pass env:SIGNING_PASSWORD"
+          if [ -f signing.enc ]; then openssl enc -d $CRYPT -in signing.enc -out "$KEY" || { echo "::error::SIGNING_PASSWORD does not match the saved key"; exit 1; }
+          else
+            keytool -genkeypair -storetype PKCS12 -keystore "$KEY" -storepass:env SIGNING_PASSWORD -alias centric -keyalg RSA -keysize 4096 -validity 18250 -dname "CN=Centric"
+            openssl enc $CRYPT -salt -in "$KEY" -out signing.enc
+            git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+            git add signing.enc && git commit -m "Save encrypted signing key" -- signing.enc && git push
+          fi
+          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" sign --ks "$KEY" --ks-pass env:SIGNING_PASSWORD centric.apk
+      - name: Allow the virtual phone to run
+        run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Try it on a virtual phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 35, target: google_apis, arch: x86_64, disable-animations: true, script: bash scripts/phone_test.sh centric.apk }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: shots, if-no-files-found: ignore }
+      - name: Release
+        run: gh release create "v$GITHUB_RUN_NUMBER" centric.apk --title "Centric v$GITHUB_RUN_NUMBER" --notes "Android app." --latest
+
+  iphone:
+    needs: android
+    runs-on: macos-latest
+    env: { GH_TOKEN: '${{ github.token }}', CI: 1, EXPO_NO_TELEMETRY: 1 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx expo prebuild -p ios --no-install && cd ios && pod install
+      - name: Build without Apple signing
+        run: |
+          cd ios && xcodebuild -workspace Centric.xcworkspace -scheme Centric -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet
+          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Centric.app Payload/ && zip -qry ../centric-unsigned.ipa Payload
+      - run: gh release upload "v$GITHUB_RUN_NUMBER" centric-unsigned.ipa
