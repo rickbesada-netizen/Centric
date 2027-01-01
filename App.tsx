@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, useColorScheme, View } from 'react-native';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cloud, hasCloud, isDemo, rpc, setDemo, type Home, type State } from './src/api';
 import { MapScreen } from './src/MapScreen';
 import { FeedScreen, GroupForms, MeScreen, TrailScreen } from './src/screens';
@@ -87,8 +87,8 @@ function Main() {
     <StoreCtx.Provider value={{ home, state, me: home.me!.id, tab, trailWho, update, now, stale, go: (x, who) => { if (who) setTrailWho(who); setTab(x); }, act: async (n, a) => { await rpc(n, a); await refresh(); }, choose: id => { setCircle(id); setTrailWho(''); }, reloadHome, signOut, sos: () => setSos(true) }}>
       <View style={{ flex: 1, backgroundColor: t.bg }}>
         {isDemo() ? <View style={{ backgroundColor: t.ink, paddingTop: inset.top + 4, paddingBottom: 6, alignItems: 'center' }}><Txt size={13} bold color={t.bg}>Demo: these people are made up</Txt></View> : null}
-        {update?.available && tab !== 'me' ? <Pressable accessibilityRole="button" accessibilityLabel="Update ready" onPress={() => setTab('me')} style={{ backgroundColor: t.tint, paddingTop: isDemo() ? 12 : inset.top + 10, paddingBottom: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}><Icon name="download-outline" color={t.teal} /><Txt bold style={{ flex: 1 }}>Update ready</Txt><Icon name="chevron-forward" size={18} color={t.soft} /></Pressable> : null}
-        <View style={{ flex: 1, marginTop: isDemo() || (update?.available && tab !== 'me') ? -inset.top : 0 }}><Screen /></View>
+        {update?.available && tab !== 'me' ? <Pressable accessibilityRole="button" accessibilityLabel="Update ready" onPress={() => setTab('me')} style={{ backgroundColor: t.tint, paddingTop: isDemo() ? 14 : inset.top + 10, paddingBottom: 14, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}><Icon name="download-outline" color={t.teal} /><Txt bold style={{ flex: 1 }}>Update ready</Txt><Icon name="chevron-forward" size={18} color={t.soft} /></Pressable> : null}
+        <SafeAreaInsetsContext.Provider value={{ ...inset, top: isDemo() || (update?.available && tab !== 'me') ? 0 : inset.top }}><View style={{ flex: 1 }}><Screen /></View></SafeAreaInsetsContext.Provider>
         <View style={{ flexDirection: 'row', backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line, paddingBottom: inset.bottom }}>
           {TABS.map(([id, name, icon]) => <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: tab === id }} onPress={() => setTab(id)} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, minHeight: 56 }}><Icon name={icon} size={24} color={tab === id ? t.teal : t.soft} /><Txt size={12} bold={tab === id} color={tab === id ? t.teal : t.soft}>{name}</Txt></Pressable>)}
         </View>
