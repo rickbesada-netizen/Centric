@@ -28,8 +28,10 @@ if [ "${TEST_UPDATE:-}" = 1 ]; then
   # Start from "version 1" and let the app update itself to the last release, as a person would.
   adb install old.apk; adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow; adb logcat -c
   open_app; wait_for "Try the demo"; tap "Try the demo"; wait_for "Update ready"; shot update-banner
-  tap "Update ready"; wait_for "Update now"; shot update-card; tap "Update now"
-  asked=""; for _ in $(seq 60); do [ "$(version)" = 1 ] || break; if [ -z "$asked" ] && screen | grep -qE 'text="Update"'; then shot update-ask; tap "Update"; asked=1; fi; sleep 3; done
+  tap "Update ready"; wait_for "Update now"; shot update-card
+  # Close the app and run the background check, as Android does on Wi-Fi. Nobody taps anything from here.
+  adb shell input keyevent HOME; sleep 3; adb shell cmd jobscheduler run -f "$PKG" 712345
+  for _ in $(seq 60); do [ "$(version)" = 1 ] || break; sleep 3; done
   [ "$(version)" != 1 ] || { adb logcat -d | grep CentricUpdate || true; fail "The app did not update itself"; }
   echo "ok: updated itself from version 1 to $(version)"
 fi

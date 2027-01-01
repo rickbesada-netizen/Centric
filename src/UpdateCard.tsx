@@ -25,7 +25,7 @@ export function UpdateCard({ first }: { first?: UpdateInfo | null }) {
       </> : <>{info ? <Txt size={14} soft>Version {info.version}</Txt> : null}<Btn title="Check for updates" kind="plain" busy={busy} onPress={check} /></>}
       {note ? <Txt size={14}>{note}</Txt> : null}
       {updater && info ? <>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={{ flex: 1 }}><Txt bold>Update by itself</Txt><Txt size={14} soft>{info.silent ? 'New versions install on Wi-Fi while Centric is closed.' : 'Your phone asks you the first time. After that, on Android 12 or newer, it happens by itself on Wi-Fi.'}</Txt></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={{ flex: 1 }}><Txt bold>Update by itself</Txt><Txt size={14} soft>{info.silent ? 'New versions install on Wi-Fi while Centric is closed.' : info.allowed ? 'This phone asks you before each update.' : 'Needs your OK once. Then, on Android 12 or newer, new versions install on Wi-Fi while Centric is closed.'}</Txt></View>
           <Switch accessibilityLabel="Update by itself" value={info.auto} onValueChange={v => { setInfo({ ...info, auto: v }); updater!.setAuto(v).catch(() => {}); }} /></View>
         {!info.allowed && !info.available ? <Btn title="Allow updates" kind="plain" onPress={() => updater!.openPermission()} /> : null}
       </> : null}

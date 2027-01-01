@@ -52,15 +52,8 @@ internal object Updater {
 
   fun allowed(c: Context): Boolean = Build.VERSION.SDK_INT < 26 || c.packageManager.canRequestPackageInstalls()
 
-  /** Android 12+ lets an app that installed its own last update do the next one without asking. */
-  fun silent(c: Context): Boolean {
-    if (Build.VERSION.SDK_INT < 31 || !allowed(c)) return false
-    return try {
-      c.packageManager.getInstallSourceInfo(c.packageName).installingPackageName == c.packageName
-    } catch (e: PackageManager.NameNotFoundException) {
-      false
-    }
-  }
+  /** Android 12+ lets an app replace itself without asking, once the person has allowed it to install updates. */
+  fun silent(c: Context): Boolean = Build.VERSION.SDK_INT >= 31 && allowed(c)
 
   fun schedule(c: Context) {
     // Update checks are a convenience: a problem here must never stop the app opening.

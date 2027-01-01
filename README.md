@@ -28,7 +28,7 @@ Each push to `main` runs the tests, tries the app on a virtual phone, and puts `
 
 ## Updates
 
-Android phones look for a new release when the app opens and a few times a day on Wi-Fi. The first update asks for permission; after that, on Android 12 or newer, updates install by themselves while the app is closed. Every push to `main` that passes all the tests goes out to everyone. iPhones only get told that a new version exists.
+Android phones look for a new release when the app opens and a few times a day on Wi-Fi. The person allows updates once; after that, on Android 12 or newer, they install by themselves while the app is closed. Every push to `main` that passes all the tests goes out to everyone. iPhones only get told that a new version exists.
 
 Google Play does not allow apps to update themselves, so remove `modules/updater` before publishing there. The store does the updating from then on.
 

@@ -9,7 +9,7 @@ import { directions } from './MapScreen';
 import { PhoneSignIn } from './PhoneSignIn';
 import { loadPrefs, savePrefs, useStore, type Prefs } from './store';
 import * as Track from './track';
-import { canCheck } from './update';
+import { canCheck, updater } from './update';
 import { UpdateCard } from './UpdateCard';
 import { Btn, Card, COLORS, confirm, Dot, Field, Icon, Page, Pick, Row, Txt, useJob, useTheme, type IconName } from './ui';
 
@@ -111,11 +111,12 @@ export function MeScreen() {
   const [phone, setPhone] = useState(''), [moving, setMoving] = useState(false);
   const readPhone = async () => { if (!isDemo()) setPhone((await cloud?.auth.getSession())?.data.session?.user.phone ?? ''); };
   useEffect(() => { readPhone(); }, []);
+  const needsOk = !!updater && !!update?.auto && !update.allowed; // put the card at the top until updates are allowed
   const pref = (p: Partial<Prefs>) => { const n = { ...prefs!, ...p }; setPrefs(n); savePrefs(n); };
   const timers = state.timers.filter(x => x.user_id === me);
   return (
     <Page title="You">
-      {update?.available ? <UpdateCard first={update} /> : null}
+      {update?.available || needsOk ? <UpdateCard first={update} /> : null}
       {acc !== 'always' ? <Card title={acc === 'none' ? 'Location is off' : 'Location only works while Centric is open'}><Txt>{acc === 'none' ? "Your groups can't see you, and you won't get alerts in the background." : 'For arrival alerts and trails, choose "Allow all the time" in the location settings for Centric.'}</Txt><Btn title="Fix this" busy={busy} onPress={() => run(async () => { const a = await Track.askAccess(); setAcc(a); if (a !== 'always') await Linking.openSettings(); else await Track.start(); })} /></Card> : null}
 
       <Card title={`What ${c.name} can see`}>
@@ -160,7 +161,7 @@ export function MeScreen() {
         <Txt>{showPhone(phone)}</Txt><Txt size={14} soft>This is how you sign in, on this phone or a new one. Your groups can't see it.</Txt>
         {moving ? <><PhoneSignIn change done={async () => { await cloud!.auth.refreshSession(); await readPhone(); setMoving(false); }} /><Btn title="Cancel" kind="plain" onPress={() => setMoving(false)} /></> : <Btn title="Change number" kind="plain" onPress={() => setMoving(true)} />}
       </Card> : null}
-      {canCheck && !update?.available ? <UpdateCard first={update} /> : null}
+      {canCheck && !update?.available && !needsOk ? <UpdateCard first={update} /> : null}
       <Card title="Your data">
         <Txt size={14} soft>Trails, drives, messages and alerts are deleted after 30 days. There are no ads, and nothing is sold.</Txt>
         <Btn title="Erase my trail now" kind="quiet" onPress={() => confirm('Erase your trail?', 'All your saved locations and drives are deleted for good.', 'Erase', () => run(() => act('hm_erase_trail')))} />

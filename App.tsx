@@ -64,9 +64,10 @@ function Main() {
     let last = 0;
     const look = () => { if (Date.now() - last < 3 * 3600_000) return; last = Date.now(); checkUpdate().then(setUpdate, () => { last = 0; }); };
     look();
-    const sub = AppState.addEventListener('change', s => { if (s === 'active') look(); });
+    const sub = AppState.addEventListener('change', s => { if (s !== 'active') return; look(); updater?.info().then(setUpdate).catch(() => {}); });
     return () => sub.remove();
   }, []);
+  useEffect(() => { updater?.info().then(setUpdate).catch(() => {}); }, [tab]); // settings may have changed on the You tab
   // Never replace the app in the middle of an SOS.
   useEffect(() => { updater?.setBusy(!!home?.me?.sos).catch(() => {}); }, [home?.me?.sos]);
 
@@ -82,13 +83,14 @@ function Main() {
   if (stage === 'offline') return <Page title="No connection"><Txt>Centric can't reach the internet right now.</Txt><Btn title="Try again" onPress={() => { setStage('loading'); open(); }} /></Page>;
   if (stage === 'loading' || !home || !state || state.circle.id !== circle) return <View style={{ flex: 1, justifyContent: 'center', gap: 20, padding: 24, backgroundColor: t.bg }}><ActivityIndicator size="large" color={t.teal} />{stale ? <Btn title="No connection. Try again" kind="plain" onPress={refresh} /> : null}</View>;
 
+  const notice = update?.available ? 'Update ready' : updater && update?.auto && !update.allowed ? 'Turn on automatic updates' : '';
   const Screen = { map: MapScreen, feed: FeedScreen, trail: TrailScreen, me: MeScreen }[tab];
   return (
     <StoreCtx.Provider value={{ home, state, me: home.me!.id, tab, trailWho, update, now, stale, go: (x, who) => { if (who) setTrailWho(who); setTab(x); }, act: async (n, a) => { await rpc(n, a); await refresh(); }, choose: id => { setCircle(id); setTrailWho(''); }, reloadHome, signOut, sos: () => setSos(true) }}>
       <View style={{ flex: 1, backgroundColor: t.bg }}>
         {isDemo() ? <View style={{ backgroundColor: t.ink, paddingTop: inset.top + 4, paddingBottom: 6, alignItems: 'center' }}><Txt size={13} bold color={t.bg}>Demo: these people are made up</Txt></View> : null}
-        {update?.available && tab !== 'me' ? <Pressable accessibilityRole="button" accessibilityLabel="Update ready" onPress={() => setTab('me')} style={{ backgroundColor: t.tint, paddingTop: isDemo() ? 14 : inset.top + 10, paddingBottom: 14, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}><Icon name="download-outline" color={t.teal} /><Txt bold style={{ flex: 1 }}>Update ready</Txt><Icon name="chevron-forward" size={18} color={t.soft} /></Pressable> : null}
-        <SafeAreaInsetsContext.Provider value={{ ...inset, top: isDemo() || (update?.available && tab !== 'me') ? 0 : inset.top }}><View style={{ flex: 1 }}><Screen /></View></SafeAreaInsetsContext.Provider>
+        {notice && tab !== 'me' ? <Pressable accessibilityRole="button" accessibilityLabel={notice} onPress={() => setTab('me')} style={{ backgroundColor: t.tint, paddingTop: isDemo() ? 14 : inset.top + 10, paddingBottom: 14, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}><Icon name="download-outline" color={t.teal} /><Txt bold style={{ flex: 1 }}>{notice}</Txt><Icon name="chevron-forward" size={18} color={t.soft} /></Pressable> : null}
+        <SafeAreaInsetsContext.Provider value={{ ...inset, top: isDemo() || (notice && tab !== 'me') ? 0 : inset.top }}><View style={{ flex: 1 }}><Screen /></View></SafeAreaInsetsContext.Provider>
         <View style={{ flexDirection: 'row', backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line, paddingBottom: inset.bottom }}>
           {TABS.map(([id, name, icon]) => <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: tab === id }} onPress={() => setTab(id)} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, minHeight: 56 }}><Icon name={icon} size={24} color={tab === id ? t.teal : t.soft} /><Txt size={12} bold={tab === id} color={tab === id ? t.teal : t.soft}>{name}</Txt></Pressable>)}
         </View>
